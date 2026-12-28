@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mera Din</title>
+<style>
+body{font-family:sans-serif;max-width:500px;margin:auto;padding:16px;background:#101828;color:#fff}
+h1{background:linear-gradient(135deg,#0d9488,#2563eb);padding:20px;border-radius:16px;text-align:center}
+input,select,button{font-size:15px;padding:12px;margin:4px 0;border-radius:10px;border:0}
+#text,#q{width:100%;box-sizing:border-box}
+button{background:#0d9488;color:#fff}
+.task{background:#1d2939;padding:12px;margin-top:10px;border-radius:12px;border-left:6px solid #2563eb}
+.high{border-color:#ef4444}.done b{text-decoration:line-through;opacity:.5}
+.late{color:#fca5a5}
+</style>
+<h1>🌞 Mera Din</h1>
+<p id="alert" class="late"></p>
+<form id="form">
+<input id="text" placeholder="Naya task..." required>
+<input id="cat" placeholder="Category">
+<input id="due" type="date">
+<select id="pri"><option>Normal</option><option>Zaroori</option></select>
+<button>Save</button>
+</form>
+<input id="q" placeholder="Search...">
+<div id="list"></div>
+<script>
+const $ = id => document.getElementById(id);
+let tasks = JSON.parse(localStorage.getItem("tasks") || "[]");
+let editing = null;
+function save(){ localStorage.setItem("tasks", JSON.stringify(tasks)); show(); }
+function add(tag, text, parent){
+  const e = document.createElement(tag);
+  e.textContent = text; parent.append(e); return e;
+}
+function show(){
+  const today = new Date().toLocaleDateString("en-CA");
+  const urgent = t => !t.done && t.due && t.due <= today;
+  const n = tasks.filter(urgent).length;
+  $("alert").textContent = n ? "⏰ " + n + " task aaj ya pehle ke baaki hain" : "";
+  $("list").innerHTML = "";
+  const q = $("q").value.toLowerCase();
+  [...tasks]
+  .sort((a,b) => a.done - b.done || (b.pri=="Zaroori") - (a.pri=="Zaroori"))
+  .filter(t => (t.text + t.cat).toLowerCase().includes(q))
+  .forEach(t => {
+    const d = add("div", "", $("list"));
+    d.className = "task" + (t.done ? " done" : "") + (t.pri=="Zaroori" ? " high" : "");
+    add("b", t.text, d);
+    add("div", t.cat + " " + t.due, d).className = urgent(t) ? "late" : "";
+    add("button", "✓", d).onclick = () => { t.done = !t.done; save(); };
+    add("button", "✎", d).onclick = () => {
+      editing = t;
+      for (const k of ["text","cat","due","pri"]) $(k).value = t[k];
+      scrollTo(0,0);
+    };
+    add("button", "✕", d).onclick = () => {
+      if (confirm("Delete karein?")) { tasks = tasks.filter(x => x !== t); save(); }
+    };
+  });
+}
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const data = {text:$("text").value, cat:$("cat").value, due:$("due").value, pri:$("pri").value};
+  if (tasks.includes(editing)) Object.assign(editing, data);
+  else tasks.push({...data, done:false});
+  editing = null; e.target.reset(); save();
+};
+$("q").oninput = show;
+show();
+</script>
+<link rel="manifest" href="manifest.json">
+<script>navigator.serviceWorker.register("sw.js")</script>
